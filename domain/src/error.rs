@@ -12,4 +12,10 @@ pub enum DomainError {
 
     #[error("無効なステータス遷移: {from:?} → {to:?}")]
     InvalidStatusTransition { from: TaskStatus, to: TaskStatus },
+
+    #[error("無効なステータス値: {0}")]
+    InvalidStatus(String),
+
+    #[error("インフラエラー: {0}")]
+    InfrastructureError(String),
 }

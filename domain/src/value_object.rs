@@ -108,10 +108,7 @@ impl TryFrom<&str> for TaskStatus {
             "todo" => Ok(TaskStatus::Todo),
             "in_progress" => Ok(TaskStatus::InProgress),
             "done" => Ok(TaskStatus::Done),
-            _ => Err(DomainError::InvalidStatusTransition {
-                from: TaskStatus::Todo,
-                to: TaskStatus::Todo,
-            }),
+            _ => Err(DomainError::InvalidStatus(value.to_string())),
         }
     }
 }

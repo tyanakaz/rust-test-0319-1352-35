@@ -16,17 +16,7 @@ impl From<DomainError> for AppError {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, code, message) = match &self.0 {
-            DomainError::NotFound(msg) => {
-                if msg.starts_with("DB error:") {
-                    (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        "internal_error",
-                        "内部エラーが発生しました".to_string(),
-                    )
-                } else {
-                    (StatusCode::NOT_FOUND, "not_found", msg.clone())
-                }
-            }
+            DomainError::NotFound(msg) => (StatusCode::NOT_FOUND, "not_found", msg.clone()),
             DomainError::InvalidTitle(msg) => {
                 (StatusCode::BAD_REQUEST, "invalid_title", msg.clone())
             }
@@ -34,6 +24,16 @@ impl IntoResponse for AppError {
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "invalid_status_transition",
                 format!("無効なステータス遷移: {:?} → {:?}", from, to),
+            ),
+            DomainError::InvalidStatus(msg) => (
+                StatusCode::BAD_REQUEST,
+                "invalid_status",
+                format!("無効なステータス値: {}", msg),
+            ),
+            DomainError::InfrastructureError(_) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                "内部エラーが発生しました".to_string(),
             ),
         };
 

@@ -27,6 +27,7 @@ impl TaskRepository for SqliteTaskRepository {
         let status = task.status().to_string();
         let created_at = task.created_at().to_rfc3339();
 
+        // ON CONFLICT(id) では created_at を更新しない（作成日時は不変）
         sqlx::query(
             r#"
             INSERT INTO tasks (id, title, status, created_at)
@@ -42,7 +43,7 @@ impl TaskRepository for SqliteTaskRepository {
         .bind(&created_at)
         .execute(&self.pool)
         .await
-        .map_err(|e| DomainError::NotFound(format!("DB error: {}", e)))?;
+        .map_err(|e| DomainError::InfrastructureError(e.to_string()))?;
 
         Ok(())
     }
@@ -54,7 +55,7 @@ impl TaskRepository for SqliteTaskRepository {
             .bind(&id_str)
             .fetch_optional(&self.pool)
             .await
-            .map_err(|e| DomainError::NotFound(format!("DB error: {}", e)))?;
+            .map_err(|e| DomainError::InfrastructureError(e.to_string()))?;
 
         match row {
             Some(row) => {
@@ -70,7 +71,7 @@ impl TaskRepository for SqliteTaskRepository {
             sqlx::query("SELECT id, title, status, created_at FROM tasks ORDER BY created_at DESC")
                 .fetch_all(&self.pool)
                 .await
-                .map_err(|e| DomainError::NotFound(format!("DB error: {}", e)))?;
+                .map_err(|e| DomainError::InfrastructureError(e.to_string()))?;
 
         rows.iter().map(row_to_task).collect()
     }
@@ -82,7 +83,7 @@ impl TaskRepository for SqliteTaskRepository {
             .bind(&id_str)
             .execute(&self.pool)
             .await
-            .map_err(|e| DomainError::NotFound(format!("DB error: {}", e)))?;
+            .map_err(|e| DomainError::InfrastructureError(e.to_string()))?;
 
         Ok(())
     }
@@ -95,16 +96,15 @@ fn row_to_task(row: &sqlx::sqlite::SqliteRow) -> Result<Task, DomainError> {
     let created_at_str: String = row.get("created_at");
 
     let uuid = Uuid::parse_str(&id_str)
-        .map_err(|e| DomainError::NotFound(format!("Invalid UUID: {}", e)))?;
+        .map_err(|e| DomainError::InfrastructureError(format!("Invalid UUID: {}", e)))?;
     let id = TaskId::from_uuid(uuid);
 
     let title = TaskTitle::try_from(title_str)?;
 
-    let status = TaskStatus::try_from(status_str.as_str())
-        .map_err(|_| DomainError::NotFound(format!("Invalid status: {}", status_str)))?;
+    let status = TaskStatus::try_from(status_str.as_str())?;
 
     let created_at = DateTime::parse_from_rfc3339(&created_at_str)
-        .map_err(|e| DomainError::NotFound(format!("Invalid datetime: {}", e)))?
+        .map_err(|e| DomainError::InfrastructureError(format!("Invalid datetime: {}", e)))?
         .with_timezone(&Utc);
 
     Ok(Task::reconstruct(id, title, status, created_at))
